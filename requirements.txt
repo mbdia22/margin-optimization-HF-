@@ -1,0 +1,14 @@
+# Core dependencies
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Optimization (optional - system works without these)
+pulp>=2.7.0  # For LP optimization
+
+# Type checking (optional)
+mypy>=1.0.0
+
+# Testing (optional)
+pytest>=7.0.0
+pytest-cov>=4.0.0
+

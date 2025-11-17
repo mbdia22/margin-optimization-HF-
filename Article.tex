@@ -1,0 +1,385 @@
+\documentclass[12pt]{article}
+
+%--------------------------------------------------------------
+% PACKAGES
+%--------------------------------------------------------------
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+
+% Line spacing (economics working paper style)
+\onehalfspacing
+
+%--------------------------------------------------------------
+\begin{document}
+
+%==============================================================
+% TITLE PAGE (MANUALLY CENTERED)
+%==============================================================
+\begin{center}
+    {\Large \textbf{A Margin, Financing \& Collateral Optimisation Engine}}\\[0.4em]
+    {\Large \textbf{for Multi-Strategy Hedge Funds}}\\[1.8em]
+
+    {\large \textbf{Mbagnick Dial}}\\[0.8em]
+
+    \parbox{0.75\textwidth}{
+        \centering
+        \small\emph{This paper is intended solely for educational and research purposes and does not represent proprietary models or practices of any financial institution.}
+    }\\[1.5em]
+
+    {\large 2025}
+\end{center}
+
+\vspace{2em}
+
+%==============================================================
+% ABSTRACT
+%==============================================================
+\begin{abstract}
+\noindent 
+Margin requirements, financing conditions, and collateral constraints have become central determinants of hedge-fund performance in today’s multi-prime, multi-asset investment environment. As funds increasingly rely on leverage and operate across equities, rates, credit, and derivatives, the efficiency with which they manage balance-sheet usage often matters as much as alpha itself. Despite this, most funds continue to rely on fragmented systems, heterogeneous prime-broker models, and manual financing processes. 
+
+This paper introduces a unified \textit{Portfolio Finance \& Treasury Optimisation Engine}---a Python-based framework that integrates prime-broker margin simulation, repo and stock-loan financing models, collateral optimisation, and multi-broker trade allocation within a rigorous quantitative structure. The goal is to translate industry practice, academic theory, and regulatory insights into a single system capable of improving financing efficiency, liquidity resilience, and transparency across the hedge fund financing chain.
+\end{abstract}
+
+\newpage
+
+%==============================================================
+% INTRODUCTION
+%==============================================================
+\section{Introduction}
+
+Financing and balance-sheet optimisation have become core pillars of modern hedge-fund operations. While portfolio managers focus on generating alpha through security selection, macro positioning, and relative-value opportunities, the Portfolio Finance and Treasury desks determine the economic feasibility of those trades by managing:
+
+\begin{itemize}
+    \item margin requirements across prime brokers (PBs);
+    \item stock-loan and borrow availability for short positions;
+    \item repo financing conditions for long positions;
+    \item collateral posting and eligibility constraints;
+    \item liquidity buffers for stress scenarios;
+    \item PB capacity and relationship management.
+\end{itemize}
+
+In many cases, the ``financing P\&L'' derived from margin, borrow fees, and repo spreads can materially exceed a trade’s alpha. Understanding and optimising these components is therefore essential.
+
+\subsection{What Is Margin?}
+
+Margin is the amount of collateral a hedge fund must supply to its prime broker to support a leveraged or short position.
+
+Two primary forms of margin exist:
+
+\begin{itemize}
+    \item \textbf{Initial Margin (IM):} collateral required to initiate a position.
+    \item \textbf{Variation Margin (VM):} daily P\&L settlement reflecting market moves.
+\end{itemize}
+
+Margin protects the lender. Riskier positions require more margin. Typical examples include:
+
+\begin{itemize}
+    \item U.S.\ Treasury bills: 1--3\% haircuts;
+    \item Large-cap equities: 15--20\%;
+    \item Small-cap equities: 25--40\%;
+    \item Swaps: SIMM-based sensitivities.
+\end{itemize}
+
+Because PBs use heterogeneous models, identical trades can require very different margins depending on where they are booked. This creates a natural optimisation problem.
+
+\subsection{Why Margin Matters}
+
+Margin influences:
+
+\begin{itemize}
+    \item \textbf{Leverage}: higher margin means lower usable balance sheet;
+    \item \textbf{Liquidity}: more collateral tied up means less available for trading;
+    \item \textbf{Financing cost}: cash posted as collateral carries an opportunity cost;
+    \item \textbf{Stability}: sudden margin increases create liquidity shocks;
+    \item \textbf{Trade booking}: PMs must place trades where financing is most efficient.
+\end{itemize}
+
+Thus, financing is not operational ``plumbing''---it is a direct driver of hedge-fund performance.
+
+%==============================================================
+% PROBLEM STATEMENT
+%==============================================================
+\section{Problem Statement}
+
+Despite their sophistication, hedge funds face systemic challenges in managing financing.
+
+\subsection{Heterogeneous Prime-Broker Models}
+
+Each PB uses a different margin methodology:
+
+\begin{itemize}
+    \item haircut-based rules (FINRA-style);
+    \item scenario-based SPAN models;
+    \item SIMM sensitivity-based approaches;
+    \item concentration add-ons;
+    \item internal liquidity penalties.
+\end{itemize}
+
+This leads to discrepancies such as:
+\[
+\text{Margin at PB1: } 15\% 
+\qquad\text{vs.}\qquad 
+\text{Margin at PB2: } 25\%.
+\]
+
+\subsection{Financing Fragmentation}
+
+Repo and stock-loan markets introduce:
+
+\begin{itemize}
+    \item GC vs.\ special spreads;
+    \item borrow-fee volatility;
+    \item scarcity premia;
+    \item haircut differences across venues.
+\end{itemize}
+
+The financing decision becomes a multi-dimensional optimisation problem.
+
+\subsection{Collateral Scarcity}
+
+Collateral value varies across PBs due to:
+
+\begin{itemize}
+    \item eligibility schedules;
+    \item opportunity cost;
+    \item haircut profiles;
+    \item liquidity and settlement frictions.
+\end{itemize}
+
+\subsection{Stress Mechanics}
+
+Margin increases when:
+
+\begin{itemize}
+    \item volatility spikes;
+    \item correlations break;
+    \item PBs tighten haircuts;
+    \item markets gap.
+\end{itemize}
+
+\subsection{Infrastructure Fragmentation}
+
+Many funds rely on multiple spreadsheets, PB portals, and manual processes.  
+A unified optimisation engine is needed.
+
+%==============================================================
+% MATHEMATICAL FRAMEWORK
+%==============================================================
+\section{Mathematical Framework}
+
+\begin{quote}
+\emph{We want to place each trade at the PB where it is cheapest, finance each asset in the most efficient venue, and post the least costly collateral---all under realistic constraints.}
+\end{quote}
+
+\subsection{Decision Variables}
+
+\[
+x_{i,j} : \text{fraction of position } i \text{ booked to PB } j
+\]
+\[
+c_{k,j} : \text{amount of collateral asset } k \text{ posted to PB } j
+\]
+\[
+f_{i,j} : \text{fraction of asset } i \text{ financed at repo venue } j
+\]
+
+Constraints:
+
+\[
+\sum_j x_{i,j} = 1,
+\qquad
+c_{k,j} \le \text{Inv}_k,
+\qquad
+x,c,f \ge 0.
+\]
+
+\subsection{PB Margin Models}
+
+\paragraph{Haircut Model:}
+\[
+M^{HC}_{i,j} = |N_i| h_{i,j} x_{i,j}
+\]
+
+\paragraph{SPAN Model:}
+\[
+M^{SPAN}_{i,j} = \max_{s \in S} |\Delta V_{i,j}(s)|
+\]
+
+\paragraph{SIMM Sensitivity Model:}
+\[
+M^{\Delta}_j = \sqrt{\sum_k \left(\sum_{i\in k} RW_i \cdot WS_i\right)^2}
+\]
+
+\paragraph{Total PB Margin:}
+\[
+M_j = M^{HC}_j + M^{SPAN}_j + M^{SIMM}_j + M^{CONC}_j - \text{Offsets}_j
+\]
+
+\subsection{Financing Costs}
+
+\paragraph{Repo Financing:}
+\[
+C^{repo}_{i,j} =
+f_{i,j} N_i(r^{repo}_{i,j} - y_i)
++ f_{i,j} N_i h^{repo}_{i,j} r^{opp}
+\]
+
+\paragraph{Borrow Fees:}
+\[
+C^{borrow}_i = N_i b_i
+\]
+
+\subsection{Collateral Optimisation}
+
+\[
+ECC_{k,j} = r^{repo}_k + h_{k,j}r^{opp} + \phi_{k,j}
+\]
+
+\[
+\min_{c_{k,j}} \sum_{k,j} ECC_{k,j} c_{k,j}
+\quad\text{s.t.}\quad
+\sum_k c_{k,j} \ge M_j
+\]
+
+\subsection{Final Unified Problem}
+
+\[
+\min_{x,c,f} 
+\left(
+\sum_j M_j
++ \sum_{i,j} C^{repo}_{i,j}
++ \sum_i C^{borrow}_i
++ \sum_{k,j} ECC_{k,j} c_{k,j}
+\right)
+\]
+
+%==============================================================
+% PRACTICAL IMPLEMENTATION
+%==============================================================
+\section{Practical Implementation}
+
+The engine reproduces real-day workflow on a Portfolio Finance \& Treasury desk.
+
+\subsection{Daily Workflow}
+
+\begin{enumerate}
+    \item Import positions (OMS/PMS).
+    \item Compute PB margin.
+    \item Fetch repo \& borrow rates.
+    \item Identify eligible collateral.
+    \item Optimise PB booking and collateral posting.
+\end{enumerate}
+
+\subsection{Intra-Day Steering}
+
+The tool supports:
+
+\begin{itemize}
+    \item ``What-if’’ re-booking scenarios;
+    \item impact of financing changes;
+    \item borrow availability deterioration;
+    \item collateral opportunity cost analysis.
+\end{itemize}
+
+\subsection{Stress Testing}
+
+Example scenarios:
+
+\begin{itemize}
+    \item VIX +40\%;
+    \item Rates +60 bps;
+    \item Equity index --8\%.
+\end{itemize}
+
+The system computes:
+\[
+\Delta \text{Margin}_j = M_j^{stress} - M_j
+\]
+
+%==============================================================
+% LITERATURE REVIEW
+%==============================================================
+\section{Literature Review}
+
+Prime broker constraints and hedge-fund liquidity mechanics are examined by BIS \cite{bis2024} and OFR \cite{ofr2019}.  
+Risk-based margin frameworks are developed in Guo \cite{guo2014}, Chen \cite{chen2024}, and SLCG \cite{slcg2012}.  
+Repo market microstructure is analysed in Federal Reserve research \cite{fed2023}, IMF reports \cite{imf2011}, and FSB publications \cite{fsb2015}.  
+Collateral optimisation frameworks appear in ISDA papers \cite{isda2016,isda2021} and industry vendor notes \cite{cassini2023,simcorp2023,crd2022}.  
+Systemic-risk propagation and leverage cycles are covered in Adrian \& Shin \cite{adrian2010} and Brunnermeier \cite{brunnermeier2009}.
+
+%==============================================================
+% REFERENCES
+%==============================================================
+\begin{thebibliography}{99}
+
+\bibitem{bis2024}
+Bank for International Settlements (2024).  
+\textit{The Prime Broker–Hedge Fund Nexus}.
+
+\bibitem{ofr2019}
+Office of Financial Research (2019).  
+\textit{Interconnectedness in the Prime Brokerage Network}.
+
+\bibitem{guo2014}
+Guo, S. (2014).  
+\textit{Margin Requirements and Portfolio Optimization}.
+
+\bibitem{chen2024}
+Chen, L. (2024).  
+\textit{Margin Trading: A Comprehensive Survey}.
+
+\bibitem{slcg2012}
+Securities Litigation \& Consulting Group (2012).  
+\textit{Portfolio Liquidation Under Risk-Based Margins}.
+
+\bibitem{fed2023}
+Federal Reserve (2023).  
+\textit{Hedge Fund Treasury Exposures and Repo Financing}.
+
+\bibitem{imf2011}
+International Monetary Fund (2011).  
+\textit{The Velocity of Pledged Collateral}.
+
+\bibitem{fsb2015}
+Financial Stability Board (2015).  
+\textit{Securities Financing Transactions and Repo Markets}.
+
+\bibitem{isda2016}
+ISDA (2016).  
+\textit{Collateral and Liquidity Efficiency}.
+
+\bibitem{isda2021}
+ISDA (2021).  
+\textit{Demystifying Collateral Optimization}.
+
+\bibitem{cassini2023}
+Cassini Systems (2023).  
+\textit{Margin and Collateral Optimization in Practice}.
+
+\bibitem{simcorp2023}
+SimCorp (2023).  
+\textit{Collateral Optimization Frameworks}.
+
+\bibitem{crd2022}
+Charles River Development (2022).  
+\textit{Buy-Side Collateral Optimization}.
+
+\bibitem{adrian2010}
+Adrian, T., \& Shin, H. (2010).  
+\textit{Liquidity and Leverage Cycles}.
+
+\bibitem{brunnermeier2009}
+Brunnermeier, M. (2009).  
+\textit{Liquidity Spirals in Markets}.
+
+\end{thebibliography}
+
+\end{document}
